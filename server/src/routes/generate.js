@@ -12,7 +12,9 @@ import * as muse from '../muse.js';
 const r = Router();
 
 const UPLOAD_DIR = path.join(CFG.dataDir, 'uploads');
+const MEDIA_DIR = path.join(CFG.dataDir, 'media');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+fs.mkdirSync(MEDIA_DIR, { recursive: true });
 
 const upload = multer({
   storage: multer.diskStorage({
@@ -40,7 +42,9 @@ const MIME = {
 /** 把平台本地上传的参考素材转成 data URL，上游无需公网访问权限 */
 function toDataUrl(localUrl) {
   const name = path.basename(String(localUrl));
-  const file = path.join(UPLOAD_DIR, name);
+  // /uploads/ 是上传的参考素材，/media/ 是已生成作品的本地文件
+  const dir = String(localUrl).startsWith('/media/') ? MEDIA_DIR : UPLOAD_DIR;
+  const file = path.join(dir, name);
   if (!fs.existsSync(file)) return null;
   const ext = path.extname(file).toLowerCase();
   const mime = MIME[ext] || 'application/octet-stream';
@@ -65,7 +69,7 @@ function normalizeRefs(list) {
     let mime = null;
 
     if (typeof item === 'string') {
-      if (item.startsWith('/uploads/')) {
+      if (item.startsWith('/uploads/') || item.startsWith('/media/')) {
         const d = toDataUrl(item);
         if (d) { url = d.url; mime = d.mime; }
       } else if (/^(https?:|data:)/i.test(item)) {
@@ -74,8 +78,15 @@ function normalizeRefs(list) {
         if (m) mime = m[1];
       }
     } else if (item.url) {
-      url = item.url;
-      mime = item.mime || (/^data:([^;]+)/i.exec(item.url)?.[1] ?? null);
+      // 快捷创作页传的是 { url, mime } 对象，/uploads/ 开头的也要转 data URL，
+      // 否则上游收到本地路径会直接拒绝（MUSE2API_REF_IMAGE_LOCAL_FILES 默认 0）
+      if (item.url.startsWith('/uploads/') || item.url.startsWith('/media/')) {
+        const d = toDataUrl(item.url);
+        if (d) { url = d.url; mime = d.mime; }
+      } else {
+        url = item.url;
+        mime = item.mime || (/^data:([^;]+)/i.exec(item.url)?.[1] ?? null);
+      }
     }
 
     if (!url) continue;
