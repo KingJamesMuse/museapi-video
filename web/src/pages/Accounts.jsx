@@ -4,7 +4,7 @@ import {
   Link2, Copy, CheckCircle2, Loader2, HelpCircle, Search, Activity, Download, Clipboard, Lock, Chrome,
 } from 'lucide-react';
 import { clsx } from 'clsx';
-import { api, fmtAgo } from '../lib/api.js';
+import { api, fmtAgo, assetUrl } from '../lib/api.js';
 import { useAuth } from '../store/auth.jsx';
 import { Badge, Button, Drawer, Empty, Field, Input, Modal, Textarea, useToast } from '../components/ui.jsx';
 import ChromeImportModal from '../components/ChromeImportModal.jsx';
@@ -370,7 +370,7 @@ function BindDrawer({ open, onClose, onDone }) {
   const [err, setErr] = useState('');
   const [copied, setCopied] = useState('');
 
-  const link = code ? `${location.origin}/bind/${code.code}` : '';
+  const link = code ? `${location.origin}${assetUrl('/bind/')}${code.code}` : '';
 
   useEffect(() => {
     if (!open) {
@@ -521,7 +521,7 @@ function BindDrawer({ open, onClose, onDone }) {
               解压后在 <code className="rounded bg-white/5 px-1">chrome://extensions</code> 打开「开发者模式」→「加载已解压的扩展程序」。支持 Chrome / Edge。
             </div>
           </div>
-          <a href="/download/museapi-video-extension.zip" download className="mt-3 block">
+          <a href={assetUrl('/download/museapi-video-extension.zip')} download className="mt-3 block">
             <Button variant="outline" className="w-full border-brand-400/40 text-brand-300 hover:border-brand-400/70">
               立即下载 <ExternalLink size={13} />
             </Button>

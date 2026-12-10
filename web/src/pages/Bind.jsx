@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Sparkles, CheckCircle2, AlertTriangle, Loader2, Copy, ArrowRight, Puzzle } from 'lucide-react';
-import { api } from '../lib/api.js';
+import { api, assetUrl } from '../lib/api.js';
 import { Button, useToast, Spinner } from '../components/ui.jsx';
 
 /**
@@ -181,7 +181,7 @@ export default function Bind() {
                 <li>点「加载已解压的扩展程序」，选解压出来的文件夹</li>
                 <li>回到本页刷新，扩展会自动完成绑定</li>
               </ol>
-              <a href="/download/museapi-video-extension.zip" download>
+              <a href={assetUrl('/download/museapi-video-extension.zip')} download>
                 <Button size="sm" variant="soft" className="mt-3 w-full">下载扩展包</Button>
               </a>
             </div>

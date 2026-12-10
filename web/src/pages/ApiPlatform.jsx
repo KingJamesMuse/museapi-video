@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Code2, KeyRound, Plus, Copy, Trash2, Loader2, CheckCircle2, Terminal, BookOpen } from 'lucide-react';
-import { api, fmtAgo } from '../lib/api.js';
+import { api, fmtAgo, assetUrl} from '../lib/api.js';
 import { useToast } from '../components/ui.jsx';
 
 const SNIPPETS = [
@@ -54,7 +54,7 @@ export default function ApiPlatform() {
     api.keys()
       .then((d) => {
         setKeys(d.keys || []);
-        setBaseUrl(d.baseUrl?.startsWith('/') ? location.origin + d.baseUrl : (d.baseUrl || location.origin + '/v1'));
+        setBaseUrl(d.baseUrl?.startsWith('/') ? location.origin + d.baseUrl : (d.baseUrl || location.origin + assetUrl('/v1')));
       })
       .catch((e) => toast(e.message, 'error'))
       .finally(() => setLoading(false));

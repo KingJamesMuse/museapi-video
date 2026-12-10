@@ -4,7 +4,7 @@ import {
   Video, Wand2, Loader2, CheckCircle2,
 } from 'lucide-react';
 import { clsx } from 'clsx';
-import { api, fmtAgo } from '../lib/api.js';
+import { api, fmtAgo, assetUrl } from '../lib/api.js';
 import { useAuth } from '../store/auth.jsx';
 import { Badge, Button, Field, Textarea, useToast, Spinner } from '../components/ui.jsx';
 
@@ -260,7 +260,7 @@ export default function Studio() {
               <h3 className="flex items-center gap-2 text-[13.5px] font-semibold text-mist-200">
                 <Clock size={14} className="text-mist-400" /> 最近生成
               </h3>
-              <a href="/works" className="text-[12px] text-brand-400 hover:text-brand-300">全部作品 →</a>
+              <a href={assetUrl('/works')} className="text-[12px] text-brand-400 hover:text-brand-300">全部作品 →</a>
             </div>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
               {recent.map((j) => (
@@ -332,7 +332,7 @@ function GuidePanel({ accountCount }) {
               </div>
             </div>
             <a
-              href="/accounts"
+              href={assetUrl('/accounts')}
               className="shrink-0 rounded-lg bg-amber-400 px-3 py-1.5 text-[12.5px] font-semibold text-amber-950 transition hover:bg-amber-300"
             >
               去导入 →

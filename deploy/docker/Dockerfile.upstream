@@ -1,0 +1,56 @@
+# MuseAPI-Video · 上游 muse2api 镜像 Dockerfile
+# 在上游自带 upstream/muse2api/Dockerfile 基础上改了三处：
+#   1. 基础镜像加 DaoCloud 前缀（服务器直连 docker.io 超时）；
+#   2. apt 源换华为云，pip 换华为云镜像；
+#   3. 其余与上游一致：Python 3.11 + Debian Chromium（含中文字体 fonts-wqy-zenhei）。
+# 构建上下文：仓库根目录（./repo），由 docker-compose.yml 指定。
+# 注意：不要把上游自带 docker-compose.yml 里的 shm_size: 2gb 照抄过来，
+# 1.7G 服务器放不下，compose 文件里已改成 256m。
+
+FROM docker.m.daocloud.io/library/python:3.11-slim-bookworm
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    MUSE2API_HOME=/app \
+    MUSE2API_HOST=0.0.0.0 \
+    MUSE2API_PORT=18610 \
+    MUSE2API_CHROMIUM=/usr/bin/chromium \
+    MUSE2API_CDP_PORT=19210
+
+WORKDIR /app
+
+# Chromium + 中文字体 + 排错工具（curl 供健康检查、procps 供 ps）
+RUN sed -i 's/deb.debian.org/mirrors.huaweicloud.com/g; s/security.debian.org/mirrors.huaweicloud.com/g' /etc/apt/sources.list.d/debian.sources 2>/dev/null || true \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+    chromium \
+    fonts-wqy-zenhei \
+    fonts-freefont-ttf \
+    procps \
+    curl \
+    git \
+    ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+# Python 依赖：fastapi / uvicorn / pydantic / requests / websocket-client / python-multipart
+COPY upstream/muse2api/requirements.txt ./
+RUN pip install --no-cache-dir \
+    -i https://mirrors.huaweicloud.com/repository/pypi/simple \
+    --trusted-host mirrors.huaweicloud.com \
+    -r requirements.txt
+
+COPY upstream/muse2api/admin.html upstream/muse2api/app.py upstream/muse2api/cdp.py upstream/muse2api/config.py upstream/muse2api/engine.py upstream/muse2api/store.py upstream/muse2api/proxy.py upstream/muse2api/version.json ./
+COPY upstream/muse2api/deploy/ ./deploy/
+COPY upstream/muse2api/extension/ ./extension/
+COPY upstream/muse2api/tools/ ./tools/
+
+RUN mkdir -p /app/data/media /app/data/downloads /root/muse2api-profiles
+
+VOLUME ["/app/data"]
+
+EXPOSE 18610
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:18610/healthz || exit 1
+
+CMD ["python", "-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "18610"]

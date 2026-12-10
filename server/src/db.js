@@ -265,7 +265,7 @@ export function shapeJob(j) {
     refunded: !!j.refunded,
     result,
     error: j.error || null,
-    mediaUrl: j.media_file ? `/media/${j.media_file}` : null,
+    mediaUrl: j.media_file ? `${CFG.publicBase}/media/${j.media_file}` : null,
     mediaFile: j.media_file,
     accountId: j.account_id,
     createdAt: j.created_at,

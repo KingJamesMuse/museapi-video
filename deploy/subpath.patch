@@ -1,0 +1,219 @@
+diff --git a/server/src/db.js b/server/src/db.js
+index cef517d..4768d46 100644
+--- a/server/src/db.js
++++ b/server/src/db.js
+@@ -265,7 +265,7 @@ export function shapeJob(j) {
+     refunded: !!j.refunded,
+     result,
+     error: j.error || null,
+-    mediaUrl: j.media_file ? `/media/${j.media_file}` : null,
++    mediaUrl: j.media_file ? `${CFG.publicBase}/media/${j.media_file}` : null,
+     mediaFile: j.media_file,
+     accountId: j.account_id,
+     createdAt: j.created_at,
+diff --git a/web/src/lib/api.js b/web/src/lib/api.js
+index 19326ac..07ab45d 100644
+--- a/web/src/lib/api.js
++++ b/web/src/lib/api.js
+@@ -3,6 +3,11 @@ const TOKEN_KEY = 'muse_studio_token';
+ export const getToken = () => localStorage.getItem(TOKEN_KEY) || '';
+ export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
+ 
++// 子路径部署：Vite base（生产 /muse-video/，开发 /）；后端返回的 /media、/uploads
++// 由服务端 PUBLIC_BASE 处理，这里只处理前端写死的绝对路径。
++export const BASE_URL = import.meta.env.BASE_URL;
++export const assetUrl = (u) => (u && u.startsWith('/') ? BASE_URL.replace(/\/$/, '') + u : u);
++
+ async function request(path, { method = 'GET', body, form } = {}) {
+   const headers = {};
+   const token = getToken();
+@@ -14,7 +19,7 @@ async function request(path, { method = 'GET', body, form } = {}) {
+     headers['Content-Type'] = 'application/json';
+     payload = JSON.stringify(body);
+   }
+-  const res = await fetch(path, { method, headers, body: payload });
++  const res = await fetch(assetUrl(path), { method, headers, body: payload });
+   const text = await res.text();
+   let data = null;
+   try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
+diff --git a/web/src/main.jsx b/web/src/main.jsx
+index ea17dc5..bfe0edf 100644
+--- a/web/src/main.jsx
++++ b/web/src/main.jsx
+@@ -7,7 +7,7 @@ import './index.css';
+ 
+ ReactDOM.createRoot(document.getElementById('root')).render(
+   <React.StrictMode>
+-    <BrowserRouter>
++    <BrowserRouter basename="/muse-video">
+       <AuthProvider>
+         <App />
+       </AuthProvider>
+diff --git a/web/src/pages/Accounts.jsx b/web/src/pages/Accounts.jsx
+index 3ce4c48..2d146f9 100644
+--- a/web/src/pages/Accounts.jsx
++++ b/web/src/pages/Accounts.jsx
+@@ -4,7 +4,7 @@ import {
+   Link2, Copy, CheckCircle2, Loader2, HelpCircle, Search, Activity, Download, Clipboard, Lock, Chrome,
+ } from 'lucide-react';
+ import { clsx } from 'clsx';
+-import { api, fmtAgo } from '../lib/api.js';
++import { api, fmtAgo, assetUrl } from '../lib/api.js';
+ import { useAuth } from '../store/auth.jsx';
+ import { Badge, Button, Drawer, Empty, Field, Input, Modal, Textarea, useToast } from '../components/ui.jsx';
+ import ChromeImportModal from '../components/ChromeImportModal.jsx';
+@@ -370,7 +370,7 @@ function BindDrawer({ open, onClose, onDone }) {
+   const [err, setErr] = useState('');
+   const [copied, setCopied] = useState('');
+ 
+-  const link = code ? `${location.origin}/bind/${code.code}` : '';
++  const link = code ? `${location.origin}${assetUrl('/bind/')}${code.code}` : '';
+ 
+   useEffect(() => {
+     if (!open) {
+@@ -521,7 +521,7 @@ function BindDrawer({ open, onClose, onDone }) {
+               解压后在 <code className="rounded bg-white/5 px-1">chrome://extensions</code> 打开「开发者模式」→「加载已解压的扩展程序」。支持 Chrome / Edge。
+             </div>
+           </div>
+-          <a href="/download/museapi-video-extension.zip" download className="mt-3 block">
++          <a href={assetUrl('/download/museapi-video-extension.zip')} download className="mt-3 block">
+             <Button variant="outline" className="w-full border-brand-400/40 text-brand-300 hover:border-brand-400/70">
+               立即下载 <ExternalLink size={13} />
+             </Button>
+diff --git a/web/src/pages/ApiPlatform.jsx b/web/src/pages/ApiPlatform.jsx
+index 0ab9b5b..31cc68f 100644
+--- a/web/src/pages/ApiPlatform.jsx
++++ b/web/src/pages/ApiPlatform.jsx
+@@ -1,6 +1,6 @@
+ import { useEffect, useState } from 'react';
+ import { Code2, KeyRound, Plus, Copy, Trash2, Loader2, CheckCircle2, Terminal, BookOpen } from 'lucide-react';
+-import { api, fmtAgo } from '../lib/api.js';
++import { api, fmtAgo, assetUrl} from '../lib/api.js';
+ import { useToast } from '../components/ui.jsx';
+ 
+ const SNIPPETS = [
+@@ -54,7 +54,7 @@ export default function ApiPlatform() {
+     api.keys()
+       .then((d) => {
+         setKeys(d.keys || []);
+-        setBaseUrl(d.baseUrl?.startsWith('/') ? location.origin + d.baseUrl : (d.baseUrl || location.origin + '/v1'));
++        setBaseUrl(d.baseUrl?.startsWith('/') ? location.origin + d.baseUrl : (d.baseUrl || location.origin + assetUrl('/v1')));
+       })
+       .catch((e) => toast(e.message, 'error'))
+       .finally(() => setLoading(false));
+diff --git a/web/src/pages/Bind.jsx b/web/src/pages/Bind.jsx
+index 77683a4..75dad34 100644
+--- a/web/src/pages/Bind.jsx
++++ b/web/src/pages/Bind.jsx
+@@ -1,7 +1,7 @@
+ import { useEffect, useRef, useState } from 'react';
+ import { useNavigate, useParams } from 'react-router-dom';
+ import { Sparkles, CheckCircle2, AlertTriangle, Loader2, Copy, ArrowRight, Puzzle } from 'lucide-react';
+-import { api } from '../lib/api.js';
++import { api, assetUrl } from '../lib/api.js';
+ import { Button, useToast, Spinner } from '../components/ui.jsx';
+ 
+ /**
+@@ -181,7 +181,7 @@ export default function Bind() {
+                 <li>点「加载已解压的扩展程序」，选解压出来的文件夹</li>
+                 <li>回到本页刷新，扩展会自动完成绑定</li>
+               </ol>
+-              <a href="/download/museapi-video-extension.zip" download>
++              <a href={assetUrl('/download/museapi-video-extension.zip')} download>
+                 <Button size="sm" variant="soft" className="mt-3 w-full">下载扩展包</Button>
+               </a>
+             </div>
+diff --git a/web/src/pages/Create.jsx b/web/src/pages/Create.jsx
+index 06ee531..4e40696 100644
+--- a/web/src/pages/Create.jsx
++++ b/web/src/pages/Create.jsx
+@@ -5,7 +5,7 @@ import {
+   SlidersHorizontal, Clock, Check, Users, Bell, Trash2,
+ } from 'lucide-react';
+ import { clsx } from 'clsx';
+-import { api, fmtAgo } from '../lib/api.js';
++import { api, fmtAgo, assetUrl } from '../lib/api.js';
+ import { useAuth } from '../store/auth.jsx';
+ import { useToast, Modal } from '../components/ui.jsx';
+ import QueueDrawer from '../components/QueueDrawer.jsx';
+@@ -459,13 +459,13 @@ export default function Create() {
+                   >
+                     {r.kind === 'video' ? (
+                       <div className="relative h-9 w-12 shrink-0 overflow-hidden rounded-lg bg-black">
+-                        <video src={r.url} muted className="h-full w-full object-cover" />
++                        <video src={assetUrl(r.url)} muted className="h-full w-full object-cover" />
+                         <span className="absolute bottom-0 right-0 rounded-tl bg-black/70 px-1 text-[8px] text-white">
+                           视频
+                         </span>
+                       </div>
+                     ) : (
+-                      <img src={r.url} alt="" className="h-9 w-12 shrink-0 rounded-lg object-cover" />
++                      <img src={assetUrl(r.url)} alt="" className="h-9 w-12 shrink-0 rounded-lg object-cover" />
+                     )}
+                     <span className="max-w-[120px] truncate text-[12px] text-mist-200">
+                       @{r.kind === 'video' ? '视频' : '图'} {r.name || r.url.split('/').pop()}
+diff --git a/web/src/pages/Studio.jsx b/web/src/pages/Studio.jsx
+index 5c2b3f0..cf7ced3 100644
+--- a/web/src/pages/Studio.jsx
++++ b/web/src/pages/Studio.jsx
+@@ -4,7 +4,7 @@ import {
+   Video, Wand2, Loader2, CheckCircle2,
+ } from 'lucide-react';
+ import { clsx } from 'clsx';
+-import { api, fmtAgo } from '../lib/api.js';
++import { api, fmtAgo, assetUrl } from '../lib/api.js';
+ import { useAuth } from '../store/auth.jsx';
+ import { Badge, Button, Field, Textarea, useToast, Spinner } from '../components/ui.jsx';
+ 
+@@ -260,7 +260,7 @@ export default function Studio() {
+               <h3 className="flex items-center gap-2 text-[13.5px] font-semibold text-mist-200">
+                 <Clock size={14} className="text-mist-400" /> 最近生成
+               </h3>
+-              <a href="/works" className="text-[12px] text-brand-400 hover:text-brand-300">全部作品 →</a>
++              <a href={assetUrl('/works')} className="text-[12px] text-brand-400 hover:text-brand-300">全部作品 →</a>
+             </div>
+             <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+               {recent.map((j) => (
+@@ -332,7 +332,7 @@ function GuidePanel({ accountCount }) {
+               </div>
+             </div>
+             <a
+-              href="/accounts"
++              href={assetUrl('/accounts')}
+               className="shrink-0 rounded-lg bg-amber-400 px-3 py-1.5 text-[12.5px] font-semibold text-amber-950 transition hover:bg-amber-300"
+             >
+               去导入 →
+diff --git a/web/src/pages/Works.jsx b/web/src/pages/Works.jsx
+index aefbc9d..91dc698 100644
+--- a/web/src/pages/Works.jsx
++++ b/web/src/pages/Works.jsx
+@@ -1,7 +1,7 @@
+ import { useCallback, useEffect, useState } from 'react';
+ import { Film, Image as ImageIcon, Trash2, Download, RefreshCw, Loader2, Play } from 'lucide-react';
+ import { clsx } from 'clsx';
+-import { api, fmtAgo, fmtBytes } from '../lib/api.js';
++import { api, fmtAgo, fmtBytes, assetUrl } from '../lib/api.js';
+ import { Badge, Button, Empty, Modal, useToast, Spinner } from '../components/ui.jsx';
+ 
+ const FILTERS = [
+@@ -86,7 +86,7 @@ export default function Works() {
+           icon={Film}
+           title="还没有作品"
+           desc="去创作台生成第一条视频"
+-          action={<Button onClick={() => (window.location.href = '/studio')}>去创作</Button>}
++          action={<Button onClick={() => (window.location.href = assetUrl('/studio'))}>去创作</Button>}
+         />
+       ) : (
+         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+diff --git a/web/vite.config.js b/web/vite.config.js
+index 32c10d9..86c950b 100644
+--- a/web/vite.config.js
++++ b/web/vite.config.js
+@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
+ import tailwindcss from '@tailwindcss/vite';
+ 
+ export default defineConfig({
++  base: '/muse-video/',
+   plugins: [react(), tailwindcss()],
+   server: {
+     port: 5173,

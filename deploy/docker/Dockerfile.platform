@@ -1,0 +1,47 @@
+# MuseAPI-Video · 平台镜像 Dockerfile
+# 构建上下文：仓库根目录（./repo），因为要同时取 web/、server/、extension/
+#   docker compose build 时由 docker-compose.yml 指定 context: ./repo / dockerfile: ../docker/Dockerfile.platform
+# 关键点：server/src/index.js 用 ../web/dist 当前端产物，所以镜像内必须是
+#   /app/server + /app/web/dist 的兄弟目录结构，不能只拷 server/。
+# 基础镜像走 DaoCloud（服务器直连 docker.io 超时）；npm 走 npmmirror。
+# 平台用 node:sqlite（server/src/db.js），需要 Node 22+，这里用 Node 24。
+
+# ---------- 阶段 1：构建前端 ----------
+FROM docker.m.daocloud.io/library/node:24-bookworm-slim AS web-build
+# 子路径重建：Vite 构建限堆 512M，1.7G 小机器防 OOM
+ENV NODE_OPTIONS=--max-old-space-size=512
+WORKDIR /build/web
+COPY web/package.json web/package-lock.json ./
+RUN npm config set registry https://registry.npmmirror.com \
+ && npm ci --no-fund --no-audit
+COPY web/ ./
+RUN npm run build
+
+# ---------- 阶段 2：运行平台 ----------
+FROM docker.m.daocloud.io/library/node:24-bookworm-slim
+ENV NODE_ENV=production
+# zip 仅用于在构建期把 extension/ 打成 server/public/museapi-video-extension.zip（一键绑定下载用）。
+# apt 源换华为云（服务器直连 Debian 官方源慢/超时）；换源失败也不中断（|| true）。
+RUN sed -i 's/deb.debian.org/mirrors.huaweicloud.com/g; s/security.debian.org/mirrors.huaweicloud.com/g' /etc/apt/sources.list.d/debian.sources 2>/dev/null || true \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends zip ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app/server
+COPY server/package.json server/package-lock.json ./
+RUN npm config set registry https://registry.npmmirror.com \
+ && npm ci --omit=dev --no-fund --no-audit
+COPY server/ ./
+COPY --from=web-build /build/web/dist /app/web/dist
+COPY extension/ /tmp/extension/
+RUN mkdir -p /app/server/public \
+ && cd /tmp/extension && zip -qr /app/server/public/museapi-video-extension.zip . \
+ && rm -rf /tmp/extension
+RUN mkdir -p /data
+
+ENV HOST=0.0.0.0 PORT=8787 DATA_DIR=/data
+EXPOSE 8787
+# node:24 自带全局 fetch，不用装 curl/wget。
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", "src/index.js"]

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Film, Image as ImageIcon, Trash2, Download, RefreshCw, Loader2, Play } from 'lucide-react';
 import { clsx } from 'clsx';
-import { api, fmtAgo, fmtBytes } from '../lib/api.js';
+import { api, fmtAgo, fmtBytes, assetUrl } from '../lib/api.js';
 import { Badge, Button, Empty, Modal, useToast, Spinner } from '../components/ui.jsx';
 
 const FILTERS = [
@@ -86,7 +86,7 @@ export default function Works() {
           icon={Film}
           title="还没有作品"
           desc="去创作台生成第一条视频"
-          action={<Button onClick={() => (window.location.href = '/studio')}>去创作</Button>}
+          action={<Button onClick={() => (window.location.href = assetUrl('/studio'))}>去创作</Button>}
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">

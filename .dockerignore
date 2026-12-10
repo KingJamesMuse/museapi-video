@@ -1,0 +1,12 @@
+# 构建上下文瘦身：排除 .git（二进制 pack 曾导致 BuildKit 报 invalid UTF-8）及无关目录
+.git
+docs
+recon
+scripts
+*.ps1
+README.md
+upstream/muse2api/tests
+upstream/muse2api/.env.example
+upstream/muse2api/README.md
+server/.env.example
+upstream/muse2api/extension/*.txt

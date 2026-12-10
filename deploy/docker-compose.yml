@@ -1,0 +1,110 @@
+# MuseAPI-Video · Docker 部署包
+# 位置（服务器）：/opt/museapi-video/docker-compose.yml
+# 与之配套：docker/Dockerfile.platform、docker/Dockerfile.upstream、.env、deploy.sh
+# 原则：只绑 127.0.0.1，不对外暴露上游 18610；对外访问一律走现有 nginx 反代（见 nginx-museapi-video.conf，仅作参考）。
+
+services:
+  upstream:
+    image: museapi-video-upstream:latest
+    container_name: museapi-video-upstream
+    build:
+      context: ./repo
+      dockerfile: ../docker/Dockerfile.upstream
+    restart: unless-stopped
+    init: true
+    # 只绑本机回环：局域网 / 公网都连不上 18610，只能经平台或本机 curl 调试。
+    ports:
+      - "127.0.0.1:18610:18610"
+    # CDP 19210 不发布端口，仅容器内 Chromium 自己用。
+    environment:
+      MUSE2API_KEY: ${MUSE_SHARED_KEY:?MUSE_SHARED_KEY 未设置，请先按 .env.example 生成 .env}
+      MUSE2API_HOST: 0.0.0.0
+      MUSE2API_PORT: 18610
+      MUSE2API_CHROMIUM: /usr/bin/chromium
+      MUSE2API_CDP_PORT: 19210
+      MUSE2API_HOME: /app
+      MUSE2API_HOME_DIR: /root
+      MUSE2API_PROFILE_ROOT: /root/muse2api-profiles
+      MUSE2API_VIDEO_TIMEOUT: ${MUSE2API_VIDEO_TIMEOUT:-900}
+      MUSE2API_IMAGE_TIMEOUT: ${MUSE2API_IMAGE_TIMEOUT:-240}
+      MUSE2API_CHAT_TIMEOUT: ${MUSE2API_CHAT_TIMEOUT:-300}
+      # 上游默认并发是 8，1.7G 服务器必须压到 2，见 DEPLOY-README。
+      MUSE2API_CONCURRENCY: ${MUSE2API_CONCURRENCY:-2}
+    volumes:
+      # 上游持久化：accounts.json / tasks.json / media / downloads
+      - ./data/upstream:/app/data
+      # 生成用浏览器 profile（与 /app/data 分开，避免误删账号时连 profile 一起清掉）
+      - ./data/profiles:/root/muse2api-profiles
+    # 上游自带 compose 写的是 shm_size 2gb，1.7G 服务器绝对不能照抄，改成 256m。
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:18610/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+        reservations:
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - museapi-video
+
+  platform:
+    image: museapi-video-platform:latest
+    container_name: museapi-video-platform
+    build:
+      context: ./repo
+      dockerfile: ../docker/Dockerfile.platform
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:8787:8787"
+    env_file:
+      - .env
+    environment:
+      # 容器内必须绑 0.0.0.0，绑 127.0.0.1 会导致宿主机端口映射进不来。
+      HOST: 0.0.0.0
+      PORT: 8787
+      # 平台在容器内用服务名访问上游，不能写 127.0.0.1:18610（那是平台容器自己）。
+      MUSE_BASE: http://upstream:18610
+      MUSE_KEY: ${MUSE_SHARED_KEY:?MUSE_SHARED_KEY 未设置，请先按 .env.example 生成 .env}
+      DATA_DIR: /data
+    volumes:
+      # 平台持久化：SQLite studio.db（WAL）、media/、uploads/。备份就打包这个目录。
+      - ./data/platform:/data
+    depends_on:
+      upstream:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.50"
+        reservations:
+          memory: 64M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - museapi-video
+
+networks:
+  museapi-video:
+    name: museapi-video

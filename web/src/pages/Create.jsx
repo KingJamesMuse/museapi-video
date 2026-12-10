@@ -5,7 +5,7 @@ import {
   SlidersHorizontal, Clock, Check, Users, Bell, Trash2,
 } from 'lucide-react';
 import { clsx } from 'clsx';
-import { api, fmtAgo } from '../lib/api.js';
+import { api, fmtAgo, assetUrl } from '../lib/api.js';
 import { useAuth } from '../store/auth.jsx';
 import { useToast, Modal } from '../components/ui.jsx';
 import QueueDrawer from '../components/QueueDrawer.jsx';
@@ -459,13 +459,13 @@ export default function Create() {
                   >
                     {r.kind === 'video' ? (
                       <div className="relative h-9 w-12 shrink-0 overflow-hidden rounded-lg bg-black">
-                        <video src={r.url} muted className="h-full w-full object-cover" />
+                        <video src={assetUrl(r.url)} muted className="h-full w-full object-cover" />
                         <span className="absolute bottom-0 right-0 rounded-tl bg-black/70 px-1 text-[8px] text-white">
                           视频
                         </span>
                       </div>
                     ) : (
-                      <img src={r.url} alt="" className="h-9 w-12 shrink-0 rounded-lg object-cover" />
+                      <img src={assetUrl(r.url)} alt="" className="h-9 w-12 shrink-0 rounded-lg object-cover" />
                     )}
                     <span className="max-w-[120px] truncate text-[12px] text-mist-200">
                       @{r.kind === 'video' ? '视频' : '图'} {r.name || r.url.split('/').pop()}

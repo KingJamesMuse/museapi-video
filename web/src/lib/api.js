@@ -3,6 +3,11 @@ const TOKEN_KEY = 'muse_studio_token';
 export const getToken = () => localStorage.getItem(TOKEN_KEY) || '';
 export const setToken = (t) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY));
 
+// 子路径部署：Vite base（生产 /muse-video/，开发 /）；后端返回的 /media、/uploads
+// 由服务端 PUBLIC_BASE 处理，这里只处理前端写死的绝对路径。
+export const BASE_URL = import.meta.env.BASE_URL;
+export const assetUrl = (u) => (u && u.startsWith('/') ? BASE_URL.replace(/\/$/, '') + u : u);
+
 async function request(path, { method = 'GET', body, form } = {}) {
   const headers = {};
   const token = getToken();
@@ -14,7 +19,7 @@ async function request(path, { method = 'GET', body, form } = {}) {
     headers['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);
   }
-  const res = await fetch(path, { method, headers, body: payload });
+  const res = await fetch(assetUrl(path), { method, headers, body: payload });
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
